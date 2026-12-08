@@ -1,7 +1,7 @@
 # Experiment 8: Dynamic Routing Deployment via Single-Area OSPFv2
 
 ## Objective
-To implement Open Shortest Path First (OSPF) dynamic routing protocol in a single area network, understand how OSPF discovers routes, and verify multi-hop connectivity between routers.
+To implement Open Shortest Path First (OSPF) dynamic routing protocol in a single area network, understand how OSPF discovers routes, and verify multi-hop connectivity between routers using modern Cisco 2911 routers with GigabitEthernet interfaces.
 
 ## Concepts
 
@@ -18,55 +18,91 @@ To implement Open Shortest Path First (OSPF) dynamic routing protocol in a singl
 - Builds a **topology database** on each router
 - Each router independently calculates shortest path tree
 - More efficient than Distance Vector protocols (like RIP)
+- **DR/BDR Election**: On GigabitEthernet links, routers elect a Designated Router (DR) and Backup Designated Router (BDR) unlike Serial links
 
 ## Equipment Required
 - Cisco Packet Tracer
-- 3-4 Routers (Cisco 2811 or higher)
-- End Devices (PCs or Servers)
-- Network Cables
-- Serial/Ethernet interfaces
+- 3 Routers (Cisco 2911)
+- 3 Switches (Cisco 2960)
+- 6 End Devices (PCs: PC0–PC5)
+- GigabitEthernet Cables (Copper Straight-Through)
+- No Serial cables or clock rate configuration needed
 
 ## Network Topology
 
 ```
         Area 0 (Backbone)
 
-PC1          PC2          PC3
- |            |            |
-Fa0/0        Fa0/0        Fa0/0
- |            |            |
-Router1      Router2      Router3
-(192.168.1.1)(192.168.2.1)(192.168.3.1)
- |            |            |
-S0/0/0-------S0/0/0       S0/0/0
-(192.168.12.1)(192.168.12.2)|
-              |           |
-              S0/0/1------S0/0/1
-              (192.168.23.1)(192.168.23.2)
+PC0  PC1          PC2  PC3          PC4  PC5
+ |    |            |    |            |    |
+Fa0  Fa0          Fa0  Fa0          Fa0  Fa0
+ |    |            |    |            |    |
+ +----+            +----+            +----+
+     |                 |                 |
+   Switch0           Switch1           Switch2
+     |                 |                 |
+   Gig0              Gig0              Gig0
+     |                 |                 |
+  Router1           Router2           Router3
+  (Gig0/0)          (Gig0/0)          (Gig0/0)
+     |                 |                 |
+  Gig0/1            Gig0/1   Gig0/2   Gig0/1
+     |                 |        |        |
+     +------Gig0/1-----+        +------Gig0/1-----+
+        (192.168.12.0/24)   (192.168.23.0/24)
 ```
+
+### IP Addressing Table
+
+| Device | Interface | IP Address | Subnet Mask | Default Gateway | Connected To |
+| --- | --- | --- | --- | --- | --- |
+| **Router1** | `Gig0/0` | `192.168.1.1` | `255.255.255.0` | — | `Switch0` (LAN 1) |
+| **Router1** | `Gig0/1` | `192.168.12.1` | `255.255.255.0` | — | `Router2` (`Gig0/1`) |
+| **Router2** | `Gig0/0` | `192.168.2.1` | `255.255.255.0` | — | `Switch1` (LAN 2) |
+| **Router2** | `Gig0/1` | `192.168.12.2` | `255.255.255.0` | — | `Router1` (`Gig0/1`) |
+| **Router2** | `Gig0/2` | `192.168.23.1` | `255.255.255.0` | — | `Router3` (`Gig0/1`) |
+| **Router3** | `Gig0/0` | `192.168.3.1` | `255.255.255.0` | — | `Switch2` (LAN 3) |
+| **Router3** | `Gig0/1` | `192.168.23.2` | `255.255.255.0` | — | `Router2` (`Gig0/2`) |
+| **PC0** | `Fa0` | `192.168.1.10` | `255.255.255.0` | `192.168.1.1` | `Switch0` |
+| **PC1** | `Fa0` | `192.168.1.11` | `255.255.255.0` | `192.168.1.1` | `Switch0` |
+| **PC2** | `Fa0` | `192.168.2.10` | `255.255.255.0` | `192.168.2.1` | `Switch1` |
+| **PC3** | `Fa0` | `192.168.2.11` | `255.255.255.0` | `192.168.2.1` | `Switch1` |
+| **PC4** | `Fa0` | `192.168.3.10` | `255.255.255.0` | `192.168.3.1` | `Switch2` |
+| **PC5** | `Fa0` | `192.168.3.11` | `255.255.255.0` | `192.168.3.1` | `Switch2` |
 
 ## Step-by-Step Configuration
 
 ### Part 1: Physical Topology Setup in Cisco Packet Tracer
 
 #### Step 1: Add Devices
-1. Add **3 Routers** (2811 models)
-2. Add **3 PCs** (one connected to each router)
-3. Add required modules:
-   - Each router needs **WIC-2T (Serial interface module)** if not present
-   - Click on router → Add Module → WIC-2T
+1. Add **3 Routers** (Cisco 2911 models)
+2. Add **3 Switches** (Cisco 2960)
+3. Add **6 PCs** (PC0–PC5):
+   - PC0, PC1 connected to Switch0
+   - PC2, PC3 connected to Switch1
+   - PC4, PC5 connected to Switch2
 
-#### Step 2: Connect Devices
-1. Connect PC1 to Router1 Fa0/0 (Copper Straight-Through cable)
-2. Connect PC2 to Router2 Fa0/0 (Copper Straight-Through cable)
-3. Connect PC3 to Router3 Fa0/0 (Copper Straight-Through cable)
+#### Step 2: Connect Devices with GigabitEthernet Cables
+**Connect PCs to Switches (Copper Straight-Through):**
+1. PC0 Fa0 → Switch0 Fa0/1
+2. PC1 Fa0 → Switch0 Fa0/2
+3. PC2 Fa0 → Switch1 Fa0/1
+4. PC3 Fa0 → Switch1 Fa0/2
+5. PC4 Fa0 → Switch2 Fa0/1
+6. PC5 Fa0 → Switch2 Fa0/2
 
-4. Connect routers with Serial cables (DCE/DTE):
-   - Router1 S0/0/0 → Router2 S0/0/0
-   - Router2 S0/0/1 → Router3 S0/0/1
+**Connect Switches to Routers (Copper Straight-Through):**
+1. Switch0 Gig0/1 → Router1 Gig0/0
+2. Switch1 Gig0/1 → Router2 Gig0/0
+3. Switch2 Gig0/1 → Router3 Gig0/0
+
+**Connect Routers with GigabitEthernet cables (Copper Straight-Through):**
+1. Router1 Gig0/1 → Router2 Gig0/1 (192.168.12.0/24)
+2. Router2 Gig0/2 → Router3 Gig0/1 (192.168.23.0/24)
 
 #### Step 3: Verify Connections
 - All cables should show **green lights**
+- **Important**: No `clock rate` configuration needed for GigabitEthernet links (unlike Serial)
 - Wait 2-3 minutes for devices to initialize
 
 ---
@@ -88,19 +124,18 @@ Router(config)#hostname Router1
 Router1(config)#
 ```
 
-**Step 3: Configure Fast Ethernet Interface (LAN)**
+**Step 3: Configure GigabitEthernet Interface (LAN to Switch0)**
 ```
-Router1(config)#interface fastethernet 0/0
+Router1(config)#interface gigabitEthernet 0/0
 Router1(config-if)#ip address 192.168.1.1 255.255.255.0
 Router1(config-if)#no shutdown
 Router1(config-if)#exit
 ```
 
-**Step 4: Configure Serial Interface (WAN to Router2)**
+**Step 4: Configure GigabitEthernet Interface (WAN to Router2)**
 ```
-Router1(config)#interface serial 0/0/0
+Router1(config)#interface gigabitEthernet 0/1
 Router1(config-if)#ip address 192.168.12.1 255.255.255.0
-Router1(config-if)#clock rate 64000
 Router1(config-if)#no shutdown
 Router1(config-if)#exit
 ```
@@ -116,9 +151,11 @@ Router1(config)#
 
 **Step 6: Save Configuration**
 ```
-Router1(config)#exit
+Router1(config)#end
 Router1#copy running-config startup-config
 ```
+
+**Verification:** Both `Gig0/0` and `Gig0/1` status messages show `changed state to up`.
 
 ---
 
@@ -134,25 +171,24 @@ Router2(config)#
 
 **Step 2: LAN Interface**
 ```
-Router2(config)#interface fastethernet 0/0
+Router2(config)#interface gigabitEthernet 0/0
 Router2(config-if)#ip address 192.168.2.1 255.255.255.0
 Router2(config-if)#no shutdown
 Router2(config-if)#exit
 ```
 
-**Step 3: Serial Interface to Router1**
+**Step 3: GigabitEthernet Interface to Router1**
 ```
-Router2(config)#interface serial 0/0/0
+Router2(config)#interface gigabitEthernet 0/1
 Router2(config-if)#ip address 192.168.12.2 255.255.255.0
 Router2(config-if)#no shutdown
 Router2(config-if)#exit
 ```
 
-**Step 4: Serial Interface to Router3**
+**Step 4: GigabitEthernet Interface to Router3**
 ```
-Router2(config)#interface serial 0/0/1
+Router2(config)#interface gigabitEthernet 0/2
 Router2(config-if)#ip address 192.168.23.1 255.255.255.0
-Router2(config-if)#clock rate 64000
 Router2(config-if)#no shutdown
 Router2(config-if)#exit
 ```
@@ -169,9 +205,11 @@ Router2(config)#
 
 **Step 6: Save Configuration**
 ```
-Router2(config)#exit
+Router2(config)#end
 Router2#copy running-config startup-config
 ```
+
+**Verification:** All link triangles connected to `Router2` turn green and an `%OSPF-5-ADJCHG` neighbor message appears in the CLI.
 
 ---
 
@@ -187,15 +225,15 @@ Router3(config)#
 
 **Step 2: LAN Interface**
 ```
-Router3(config)#interface fastethernet 0/0
+Router3(config)#interface gigabitEthernet 0/0
 Router3(config-if)#ip address 192.168.3.1 255.255.255.0
 Router3(config-if)#no shutdown
 Router3(config-if)#exit
 ```
 
-**Step 3: Serial Interface to Router2**
+**Step 3: GigabitEthernet Interface to Router2**
 ```
-Router3(config)#interface serial 0/0/1
+Router3(config)#interface gigabitEthernet 0/1
 Router3(config-if)#ip address 192.168.23.2 255.255.255.0
 Router3(config-if)#no shutdown
 Router3(config-if)#exit
@@ -212,40 +250,43 @@ Router3(config)#
 
 **Step 5: Save Configuration**
 ```
-Router3(config)#exit
+Router3(config)#end
 Router3#copy running-config startup-config
 ```
 
+**Verification:** All link triangles across the entire topology turn green and `Router3` logs an OSPF adjacency with `Router2`.
+
 ---
 
-### Part 3: Configure End Devices (PCs)
+### Part 3: Configure End Devices (6 PCs)
 
-#### PC1 Configuration
-1. Right-click **PC1** → Desktop → IP Configuration
-2. Static IP:
-   - IP Address: 192.168.1.10
-   - Subnet Mask: 255.255.255.0
-   - Default Gateway: 192.168.1.1
+#### PC Configuration Steps
+For each PC (`PC0` through `PC5`):
+1. Right-click the PC → **Desktop** → **IP Configuration**
+2. Select **Static**
+3. Enter the IP address, subnet mask, and default gateway from the table below
 
-#### PC2 Configuration
-- IP Address: 192.168.2.10
-- Subnet Mask: 255.255.255.0
-- Default Gateway: 192.168.2.1
+| PC | IP Address | Subnet Mask | Default Gateway |
+|---|---|---|---|
+| **PC0** | 192.168.1.10 | 255.255.255.0 | 192.168.1.1 |
+| **PC1** | 192.168.1.11 | 255.255.255.0 | 192.168.1.1 |
+| **PC2** | 192.168.2.10 | 255.255.255.0 | 192.168.2.1 |
+| **PC3** | 192.168.2.11 | 255.255.255.0 | 192.168.2.1 |
+| **PC4** | 192.168.3.10 | 255.255.255.0 | 192.168.3.1 |
+| **PC5** | 192.168.3.11 | 255.255.255.0 | 192.168.3.1 |
 
-#### PC3 Configuration
-- IP Address: 192.168.3.10
-- Subnet Mask: 255.255.255.0
-- Default Gateway: 192.168.3.1
+**Verification for PC0:**
+- Open **PC0** → **Desktop** → **Command Prompt**
+- Run: `ping 192.168.1.1`
+- Expected: 4 replies from `192.168.1.1`
 
 ---
 
 ### Part 4: Verify OSPF Configuration
 
-#### Wait for OSPF Convergence
-- Wait **30-60 seconds** for routers to discover each other
-- Check router console for OSPF neighbor messages
+**Wait for OSPF Convergence:** 30–40 seconds for routers to discover each other and establish adjacencies.
 
-#### Check OSPF Status on Router1
+#### Check OSPF Neighbors on Router1
 ```
 Router1#show ip ospf neighbor
 ```
@@ -253,20 +294,26 @@ Router1#show ip ospf neighbor
 **Expected Output:**
 ```
 Neighbor ID    Pri   State     Dead Time   Address        Interface
-192.168.2.1     0   FULL/  -    00:00:35   192.168.12.2   Serial0/0/0
+192.168.2.1     1   FULL/DR    00:00:35   192.168.12.2   GigabitEthernet0/1
 ```
 
-#### View OSPF Routing Table
+**Note:** On GigabitEthernet links, routers elect a DR (Designated Router) and BDR, so you'll see `FULL/DR` or `FULL/BDR` state (unlike Serial links which show `FULL/-`).
+
+#### Check OSPF Routes on Router1
 ```
 Router1#show ip route ospf
 ```
 
 **Expected Output:**
 ```
-     192.168.2.0/24 [110/65] via 192.168.12.2, 00:00:25, Serial0/0/0
-     192.168.3.0/24 [110/129] via 192.168.12.2, 00:00:25, Serial0/0/0
-     192.168.23.0/24 [110/128] via 192.168.12.2, 00:00:25, Serial0/0/0
+     192.168.2.0/24 [110/2] via 192.168.12.2, 00:00:25, GigabitEthernet0/1
+     192.168.3.0/24 [110/3] via 192.168.12.2, 00:00:25, GigabitEthernet0/1
+     192.168.23.0/24 [110/2] via 192.168.12.2, 00:00:25, GigabitEthernet0/1
 ```
+
+**Note:** GigabitEthernet links have an OSPF cost of `1` per link (vs. `64` for Serial), so total costs are lower:
+- Route to `192.168.2.0/24`: Cost = `2` (1 for `192.168.12.0` + 1 for `192.168.2.0`)
+- Route to `192.168.3.0/24`: Cost = `3` (1 for `192.168.12.0` + 1 for `192.168.23.0` + 1 for `192.168.3.0`)
 
 #### View All Routes
 ```
@@ -287,21 +334,38 @@ Router1#show ip ospf
 
 ### Part 5: Testing Connectivity
 
-#### Test from PC1
-1. Click on **PC1** → Desktop → Command Prompt
-2. Test local network:
+#### Test from PC0 (LAN 1 → LAN 2)
+1. Click on **PC0** → Desktop → Command Prompt
+2. Test local gateway:
    ```
-   ping 192.168.1.1          # Ping default gateway
+   ping 192.168.1.1
    ```
 3. Test remote networks:
    ```
-   ping 192.168.2.10         # PC2 (via Router2)
-   ping 192.168.3.10         # PC3 (via Router2→Router3)
+   ping 192.168.2.10          # PC2 (via Router2)
+   ping 192.168.3.11          # PC5 (via Router2→Router3)
    ```
 
-#### Trace Route Test
+#### Test from PC2 (LAN 2 → LAN 3)
+1. Click on **PC2** → Desktop → Command Prompt
+2. Run:
+   ```
+   ping 192.168.1.10          # PC0 (via Router1←Router2)
+   ping 192.168.3.10          # PC4 (via Router3)
+   ```
+
+#### Traceroute Test from PC0
 ```
-tracert 192.168.3.10          # Shows path: PC1→R1→R2→R3→PC3
+tracert 192.168.3.11
+```
+
+**Expected Output:** Shows 4 hops
+```
+Tracing route to 192.168.3.11 over a maximum of 30 hops:
+  1    <1 ms      192.168.1.1       (Router1 Gig0/0)
+  2    <1 ms      192.168.12.2      (Router2 Gig0/1)
+  3    <1 ms      192.168.23.2      (Router3 Gig0/1)
+  4    <1 ms      192.168.3.11      (PC5)
 ```
 
 #### Advanced OSPF Verification
@@ -311,15 +375,21 @@ tracert 192.168.3.10          # Shows path: PC1→R1→R2→R3→PC3
 Router1#show ip ospf database
 ```
 
-**View OSPF Neighbors on All Interfaces:**
+**View OSPF Neighbors on All Interfaces (Router2):**
 ```
 Router2#show ip ospf neighbor detail
 ```
 
 **Check Interface OSPF Status:**
 ```
-Router1#show ip ospf interface serial 0/0/0
+Router1#show ip ospf interface gigabitEthernet 0/1
 ```
+
+**Expected details:**
+- Router ID
+- Network Type: Broadcast (for GigabitEthernet, unlike Point-to-Point for Serial)
+- DR/BDR election information
+- Hello/Dead timers
 
 ---
 
@@ -327,16 +397,19 @@ Router1#show ip ospf interface serial 0/0/0
 
 | Device | Interface | IP Address | Subnet Mask | Function |
 |--------|-----------|-----------|------------|----------|
-| Router1 | Fa0/0 | 192.168.1.1 | 255.255.255.0 | LAN |
-| Router1 | S0/0/0 | 192.168.12.1 | 255.255.255.0 | WAN to R2 |
-| Router2 | Fa0/0 | 192.168.2.1 | 255.255.255.0 | LAN |
-| Router2 | S0/0/0 | 192.168.12.2 | 255.255.255.0 | WAN to R1 |
-| Router2 | S0/0/1 | 192.168.23.1 | 255.255.255.0 | WAN to R3 |
-| Router3 | Fa0/0 | 192.168.3.1 | 255.255.255.0 | LAN |
-| Router3 | S0/0/1 | 192.168.23.2 | 255.255.255.0 | WAN to R2 |
-| PC1 | Fa0/0 | 192.168.1.10 | 255.255.255.0 | - |
-| PC2 | Fa0/0 | 192.168.2.10 | 255.255.255.0 | - |
-| PC3 | Fa0/0 | 192.168.3.10 | 255.255.255.0 | - |
+| Router1 | Gig0/0 | 192.168.1.1 | 255.255.255.0 | LAN (to Switch0) |
+| Router1 | Gig0/1 | 192.168.12.1 | 255.255.255.0 | WAN to Router2 |
+| Router2 | Gig0/0 | 192.168.2.1 | 255.255.255.0 | LAN (to Switch1) |
+| Router2 | Gig0/1 | 192.168.12.2 | 255.255.255.0 | WAN to Router1 |
+| Router2 | Gig0/2 | 192.168.23.1 | 255.255.255.0 | WAN to Router3 |
+| Router3 | Gig0/0 | 192.168.3.1 | 255.255.255.0 | LAN (to Switch2) |
+| Router3 | Gig0/1 | 192.168.23.2 | 255.255.255.0 | WAN to Router2 |
+| PC0 | Fa0 | 192.168.1.10 | 255.255.255.0 | LAN 1 |
+| PC1 | Fa0 | 192.168.1.11 | 255.255.255.0 | LAN 1 |
+| PC2 | Fa0 | 192.168.2.10 | 255.255.255.0 | LAN 2 |
+| PC3 | Fa0 | 192.168.2.11 | 255.255.255.0 | LAN 2 |
+| PC4 | Fa0 | 192.168.3.10 | 255.255.255.0 | LAN 3 |
+| PC5 | Fa0 | 192.168.3.11 | 255.255.255.0 | LAN 3 |
 
 ---
 
