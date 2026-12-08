@@ -1,7 +1,240 @@
 # Experiment 15: Implement Subnetting and Test IP Addressing Schemes
 
 ## Objective
-To understand and implement subnetting (dividing networks into smaller subnets), calculate subnet addresses, host ranges, and configure a network with proper IP addressing schemes in Cisco Packet Tracer.
+To understand and implement subnetting (dividing networks into smaller subnets), calculate subnet addresses, host ranges, and configure a network with proper IP addressing schemes in Cisco Packet Tracer. This experiment covers both basic subnetting (simple 2-subnet scenario) and advanced multi-department subnetting with VLSM.
+
+---
+
+# Part A: Basic Subnetting (Simple Scenario)
+
+## Aim
+To implement subnetting and configure IP addressing schemes in Cisco Packet Tracer and test connectivity between different networks.
+
+## Software and Hardware Required
+- Cisco Packet Tracer
+- 1 Router (PT8200)
+- 2 Switches (2960-24TT)
+- 4 PCs
+- Copper Straight-Through cables
+
+## Network Topology (Part A)
+
+Create the following network topology:
+
+- Connect Router0 to Switch0 and Switch1.
+- Connect Switch0 to PC0 and PC1.
+- Connect Switch1 to PC2 and PC3.
+
+## Subnetting Calculation (Part A)
+
+Given Network Address: `192.168.1.0/24`
+
+We divide the network into smaller subnets using `/29`.
+
+- Original Subnet Mask: `255.255.255.0`
+- New Subnet Mask: `255.255.255.248`
+- Total IP Addresses per Subnet: 8
+- Usable IP Addresses per Subnet: 6
+- Number of Subnets: 32
+
+### Subnetting Table (Part A)
+
+| Details | Subnet 1 | Subnet 2 |
+|---|---|---|
+| Network Address | 192.168.1.0 | 192.168.1.8 |
+| Subnet Mask | 255.255.255.248 | 255.255.255.248 |
+| First Usable IP | 192.168.1.1 | 192.168.1.9 |
+| Last Usable IP | 192.168.1.6 | 192.168.1.14 |
+| Broadcast Address | 192.168.1.7 | 192.168.1.15 |
+
+## IP Address Configuration (Part A)
+
+Assign the following IP addresses to the PCs.
+
+| Device | IP Address | Subnet Mask | Default Gateway |
+|---|---|---|---|
+| PC0 | 192.168.1.2 | 255.255.255.248 | 192.168.1.1 |
+| PC1 | 192.168.1.3 | 255.255.255.248 | 192.168.1.1 |
+| PC2 | 192.168.1.10 | 255.255.255.248 | 192.168.1.9 |
+| PC3 | 192.168.1.11 | 255.255.255.248 | 192.168.1.9 |
+
+## Procedure (Part A)
+
+### Step 1: Create Network Topology
+1. Open Cisco Packet Tracer.
+2. Add one PT8200 router (Router0).
+3. Add two 2960-24TT switches (Switch0, Switch1).
+4. Add four PCs (PC0, PC1, PC2, PC3).
+5. Connect the router to both switches using Copper Straight-Through cables.
+6. Connect two PCs to each switch using Copper Straight-Through cables:
+   - PC0 (Fa0) → Switch0 (Fa0/1)
+   - PC1 (Fa0) → Switch0 (Fa0/2)
+   - PC2 (Fa0) → Switch1 (Fa0/1)
+   - PC3 (Fa0) → Switch1 (Fa0/2)
+
+### Step 2: Configure IP Addresses on PCs
+1. Click on **PC0 → Desktop → IP Configuration**
+2. Select **Static**
+3. Enter the IP address, subnet mask and default gateway from the table above
+4. Repeat for PC1, PC2, PC3 using their respective values
+
+**Example for PC0:**
+- IP Address: `192.168.1.2`
+- Subnet Mask: `255.255.255.248`
+- Default Gateway: `192.168.1.1`
+
+### Step 3: Configure Router Interfaces
+
+Open **Router0**, select **CLI** and enter the following commands:
+
+```cisco
+enable
+configure terminal
+
+interface GigabitEthernet0/0/0
+ ip address 192.168.1.1 255.255.255.248
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/1
+ ip address 192.168.1.9 255.255.255.248
+ no shutdown
+ exit
+
+end
+write memory
+```
+
+**Note:** 
+- If the router has different interface names, check available interfaces using: `show ip interface brief`
+- Use the correct interfaces connected to the two switches
+- The gateway IP `192.168.1.1` is assigned to Gig0/0/0 (connected to Switch0, Subnet 1)
+- The gateway IP `192.168.1.9` is assigned to Gig0/0/1 (connected to Switch1, Subnet 2)
+
+### Step 4: Test Connectivity
+
+#### Test Within Subnet 1 (PC0 → PC1)
+
+Open **PC0 → Desktop → Command Prompt** and run:
+
+```cmd
+ping 192.168.1.3
+```
+
+**Expected Output:**
+```
+Reply from 192.168.1.3: bytes=32 time=5ms TTL=128
+Reply from 192.168.1.3: bytes=32 time=5ms TTL=128
+Reply from 192.168.1.3: bytes=32 time=5ms TTL=128
+Reply from 192.168.1.3: bytes=32 time=5ms TTL=128
+
+Packets: Sent = 4
+         Received = 4
+         Lost = 0 (0% loss)
+```
+
+#### Test Between Different Subnets (PC0 → PC2)
+
+From **PC0**, run:
+
+```cmd
+ping 192.168.1.10
+```
+
+This tests connectivity between Subnet 1 (192.168.1.0/29) and Subnet 2 (192.168.1.8/29) through Router0.
+
+**Expected Output:**
+```
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+
+Packets: Sent = 4
+         Received = 4
+         Lost = 0 (0% loss)
+```
+
+#### Test PC3
+
+```cmd
+ping 192.168.1.11
+```
+
+**Expected Output:** Same as above with 4 successful replies.
+
+#### Trace Route Test
+
+```cmd
+tracert 192.168.1.10
+```
+
+**Expected Output:**
+```
+Tracing route to 192.168.1.10 over a maximum of 30 hops:
+  1    5 ms      192.168.1.1       (Router0 gateway)
+  2    5 ms      192.168.1.10      (Destination PC2)
+```
+
+## Expected Output (Part A)
+
+```
+C:\> ping 192.168.1.10
+
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+Reply from 192.168.1.10: bytes=32 time=5ms TTL=127
+
+Packets: Sent = 4
+         Received = 4
+         Lost = 0 (0% loss)
+```
+
+## Verification for Part A
+
+### Check Router Interface Configuration
+
+```cisco
+Router0#show ip interface brief
+```
+
+**Expected Output:**
+```
+Interface           IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0 192.168.1.1    YES manual up                    up
+GigabitEthernet0/0/1 192.168.1.9    YES manual up                    up
+```
+
+### View Router Configuration
+
+```cisco
+Router0#show running-config
+```
+
+Should show:
+```
+interface GigabitEthernet0/0/0
+ ip address 192.168.1.1 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/0/1
+ ip address 192.168.1.9 255.255.255.248
+ no shutdown
+```
+
+## Result (Part A)
+
+Subnetting was successfully implemented using Cisco Packet Tracer. The network `192.168.1.0/24` was divided into two smaller subnets using `/29`. IP addresses were assigned to all PCs and router interfaces, and connectivity between different subnets was tested using the ping command.
+
+---
+
+---
+
+# Part B: Advanced Multi-Department Subnetting with VLSM
+
+## Objective (Part B)
+To understand and implement subnetting (dividing networks into smaller subnets), calculate subnet addresses, host ranges, and configure a network with proper IP addressing schemes in Cisco Packet Tracer using multiple routers and VLSM.
 
 ## Concepts
 
@@ -44,18 +277,46 @@ Example: 192.168.1.0/24
 - **Usable Host Addresses**: Between network and broadcast
 - **Subnet Mask**: Defines network and host portions
 
+### Subnetting Quick Reference
+
+**Example: Subnet 192.168.1.0/29**
+
+```
+Network Address: 192.168.1.0    (Binary: ...00000)
+First Usable:    192.168.1.1    (Binary: ...00001)
+Second Usable:   192.168.1.2    (Binary: ...00010)
+Third Usable:    192.168.1.3    (Binary: ...00011)
+Fourth Usable:   192.168.1.4    (Binary: ...00100)
+Fifth Usable:    192.168.1.5    (Binary: ...00101)
+Sixth Usable:    192.168.1.6    (Binary: ...00110)
+Broadcast:       192.168.1.7    (Binary: ...00111)
+```
+
+**Subnet Mask Breakdown:**
+- `/29` = 29 network bits + 3 host bits
+- 3 host bits = 2^3 = 8 total addresses
+- 8 - 2 (network and broadcast) = 6 usable hosts
+
 ---
 
-## Equipment Required
+---
+
+## Equipment Required (Part B)
 - Cisco Packet Tracer
-- Multiple Routers (3-4)
-- Multiple PCs (8-12)
-- Switches (optional)
-- Network Cables
+- 4 Routers (Cisco 2811 or higher)
+- 12 PCs (3 per router)
+- 4 Switches (2960-24TT)
+- Serial cables for WAN connections
+- Network Cables (Copper Straight-Through)
 
-## Scenario: Company Network Subnetting
+## Concepts (Part B)
 
-### Company Requirements
+### VLSM (Variable Length Subnet Mask)
+VLSM allows different subnets within the same network to have different subnet masks. This provides efficient IP utilization.
+
+### Company Network Scenario (Part B)
+
+**Company Requirements:**
 - **Headquarters**: 100 PCs
 - **Finance Department**: 50 PCs
 - **Engineering Department**: 75 PCs
@@ -63,7 +324,7 @@ Example: 192.168.1.0/24
 - **WAN Links**: Point-to-point connections
 - **Available Network**: 192.168.0.0/16
 
-### Subnetting Plan
+### Subnetting Plan (Part B)
 
 ```
 Original Network: 192.168.0.0/16 (65,534 usable hosts)
@@ -80,7 +341,7 @@ Subnet 7: 192.168.3.8/30     - WAN Link R1-R3 (2 hosts)
 
 ---
 
-## Part 1: Subnet Calculation Exercises
+## Part 1: Subnet Calculation Exercises (Part B)
 
 ### Exercise 1: Basic Subnet Calculation
 
@@ -125,7 +386,7 @@ Subnet 7: 192.168.3.8/30     - WAN Link R1-R3 (2 hosts)
 
 ---
 
-## Part 2: Network Topology in Cisco Packet Tracer
+## Part 2: Network Topology in Cisco Packet Tracer (Part B)
 
 ### Design Network Topology
 
@@ -182,7 +443,7 @@ WAN R1-R3:     192.168.3.8/30
 
 ---
 
-## Part 3: Router Configuration with Subnetting
+## Part 3: Router Configuration with Subnetting (Part B)
 
 ### Router1 (Headquarters) Configuration
 
@@ -319,7 +580,7 @@ Router4#copy running-config startup-config
 
 ---
 
-## Part 4: Configure End Devices (PCs)
+## Part 4: Configure End Devices (PCs) (Part B)
 
 ### HQ Department (Router1 LAN) - Subnet: 192.168.0.0/25
 
@@ -360,7 +621,7 @@ Router4#copy running-config startup-config
 
 ---
 
-## Part 5: Verify Subnetting Configuration
+## Part 5: Verify Subnetting Configuration (Part B)
 
 ### View Subnet Information
 
